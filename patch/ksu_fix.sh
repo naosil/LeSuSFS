@@ -4,16 +4,31 @@
 # 20261127
 
 patch_files=(
+    KernelSU/kernel/Kconfig
     KernelSU/kernel/tools/inline_hook_check.mk
     KernelSU/kernel/compat/kernel_compat.c
 )
 
-PATCH_LEVEL="1.0"
+PATCH_LEVEL="1.1"
 echo "Current KernelSU fix version: $PATCH_LEVEL"
 
 for i in "${patch_files[@]}"; do
 
     case $i in
+    # KernelSU/kernel/ changes
+    ## Kconfig
+    KernelSU/kernel/Kconfig)
+        sed -i '/^config KSU_SUSFS/,/^endchoice/{ s/depends on THREAD_INFO_IN_TASK && 64BIT/depends on 64BIT/; /Patch and Enable SUSFS to kernel with KernelSU\./d; /SuSFS Officially support kernel 5\.10+/d; /This KSU driver support it for 4\.3+ in KSU side,/d; /But the kernel side susfs compatibility MUST completed by yourself\./d; }' KernelSU/kernel/Kconfig
+
+        if grep -q "depends on 64BIT" "KernelSU/kernel/Kconfig" && ! grep -q "THREAD_INFO_IN_TASK" "KernelSU/kernel/Kconfig"; then
+            echo "[+] KernelSU/kernel/Kconfig Patched!"
+            echo "[+] Count: $(grep -c "depends on 64BIT" "KernelSU/kernel/Kconfig")"
+        else
+            echo "[-] KernelSU/kernel/Kconfig patch failed."
+        fi
+
+        echo "======================================"
+        ;;
     # tools/ changes
     ## inline_hook_check.mk
     KernelSU/kernel/tools/inline_hook_check.mk)

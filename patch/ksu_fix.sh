@@ -7,6 +7,9 @@ patch_files=(
     KernelSU/kernel/Kconfig
     KernelSU/kernel/tools/inline_hook_check.mk
     KernelSU/kernel/compat/kernel_compat.c
+    KernelSU/kernel/runtime/ksud_integration.c
+    KernelSU/kernel/feature/sucompat.c
+    KernelSU/kernel/feature/sucompat.h
 )
 
 PATCH_LEVEL="1.1"
@@ -56,6 +59,47 @@ for i in "${patch_files[@]}"; do
             echo "[+] Count: $(grep -c "KERNEL_VERSION(3, 10, 0)" "KernelSU/kernel/compat/kernel_compat.c")"
         else
             echo "[-] KernelSU/kernel/compat/kernel_compat.c patch failed."
+        fi
+
+        echo "======================================"
+        ;;
+    # runtime/ changes
+    ## ksud_integration.c
+    KernelSU/kernel/runtime/ksud_integration.c)
+        sed -i 's/^#ifdef CONFIG_KSU_MANUAL_HOOK$/#if defined(CONFIG_KSU_MANUAL_HOOK) || defined(CONFIG_KSU_SUSFS)/' KernelSU/kernel/runtime/ksud_integration.c
+
+        if grep -q "^#if defined(CONFIG_KSU_MANUAL_HOOK) || defined(CONFIG_KSU_SUSFS)$" "KernelSU/kernel/runtime/ksud_integration.c"; then
+            echo "[+] KernelSU/kernel/runtime/ksud_integration.c Patched!"
+            echo "[+] Count: $(grep -c "^#if defined(CONFIG_KSU_MANUAL_HOOK) || defined(CONFIG_KSU_SUSFS)$" "KernelSU/kernel/runtime/ksud_integration.c")"
+        else
+            echo "[-] KernelSU/kernel/runtime/ksud_integration.c patch failed."
+        fi
+
+        echo "======================================"
+        ;;
+    # feature/ changes
+    ## sucompat.c
+    KernelSU/kernel/feature/sucompat.c)
+        sed -i '/^#\(ifdef CONFIG_KSU_SUSFS\|if 0\)$/{N;s/^#\(ifdef CONFIG_KSU_SUSFS\|if 0\)\n\(int ksu_handle_\(faccessat\|stat\)(int \*dfd, struct filename \*\*filename,\)/#if defined(CONFIG_KSU_SUSFS) \&\& LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)\n\2/}' KernelSU/kernel/feature/sucompat.c
+
+        if grep -q "#if defined(CONFIG_KSU_SUSFS) && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)" KernelSU/kernel/feature/sucompat.c; then
+            echo "[+] KernelSU/kernel/feature/sucompat.c Patched!"
+            echo "[+] Count: $(grep -c "#if defined(CONFIG_KSU_SUSFS) && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)" "KernelSU/kernel/feature/sucompat.c")"
+        else
+            echo "[-] KernelSU/kernel/feature/sucompat.c patch failed."
+        fi
+
+        echo "======================================"
+        ;;
+    ## sucompat.h
+    KernelSU/kernel/feature/sucompat.h)
+        sed -i '/^#\(ifdef CONFIG_KSU_SUSFS\|if 0\)$/{N;s/^#\(ifdef CONFIG_KSU_SUSFS\|if 0\)\n\(int ksu_handle_faccessat(int \*dfd, struct filename \*\*filename,\)/#if defined(CONFIG_KSU_SUSFS) \&\& LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)\n\2/}' KernelSU/kernel/feature/sucompat.h
+
+        if grep -q "#if defined(CONFIG_KSU_SUSFS) && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)" KernelSU/kernel/feature/sucompat.h; then
+            echo "[+] KernelSU/kernel/feature/sucompat.h Patched!"
+            echo "[+] Count: $(grep -c "#if defined(CONFIG_KSU_SUSFS) && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)" "KernelSU/kernel/feature/sucompat.h")"
+        else
+            echo "[-] KernelSU/kernel/feature/sucompat.h patch failed."
         fi
 
         echo "======================================"

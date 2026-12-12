@@ -4604,75 +4604,6 @@ index 00000000..62316356
 +
 +/* No module exit is needed becuase it should never be a loadable kernel module */
 +//void __init susfs_exit(void)
-diff --git a/include/linux/dcache.h b/include/linux/dcache.h
-index 8d79e5bb..54e5b4eb 100644
---- a/include/linux/dcache.h
-+++ b/include/linux/dcache.h
-@@ -252,6 +252,12 @@ extern void d_genocide(struct dentry *);
- extern void d_tmpfile(struct dentry *, struct inode *);
- 
- extern struct dentry *d_find_alias(struct inode *);
-+
-+/* Register d_backing_inode shim */
-+static inline struct inode *d_backing_inode(const struct dentry *upper)
-+{
-+	return upper->d_inode;
-+}
- extern void d_prune_aliases(struct inode *);
- 
- /* test whether we have any submounts in a subdir tree */
-diff --git a/include/linux/jump_label.h b/include/linux/jump_label.h
-index 7f831b28..ff0f8a87 100644
---- a/include/linux/jump_label.h
-+++ b/include/linux/jump_label.h
-@@ -203,7 +203,7 @@ jump_label_rate_limit(struct static_key_deferred *key,
- #define STATIC_KEY_INIT STATIC_KEY_INIT_FALSE
- #define jump_label_enabled static_key_enabled
- 
--static inline bool static_key_enabled(struct static_key *key)
-+static inline bool __static_key_enabled(struct static_key *key)
- {
- 	return (atomic_read(&key->enabled) > 0);
- }
-@@ -224,4 +224,38 @@ static inline void static_key_disable(struct static_key *key)
- 		static_key_slow_dec(key);
- }
- 
-+/* Register jump label shim */
-+struct static_key_false {
-+	struct static_key key;
-+};
-+
-+struct static_key_true {
-+	struct static_key key;
-+};
-+
-+#define STATIC_KEY_FALSE_INIT	{ .key = STATIC_KEY_INIT_FALSE }
-+#define STATIC_KEY_TRUE_INIT	{ .key = STATIC_KEY_INIT_TRUE }
-+
-+#define DEFINE_STATIC_KEY_FALSE(name)					\
-+	struct static_key_false name = STATIC_KEY_FALSE_INIT
-+
-+#define DEFINE_STATIC_KEY_TRUE(name)					\
-+	struct static_key_true name = STATIC_KEY_TRUE_INIT
-+
-+#define DECLARE_STATIC_KEY_FALSE(name)					\
-+	extern struct static_key_false name
-+
-+#define DECLARE_STATIC_KEY_TRUE(name)					\
-+	extern struct static_key_true name
-+
-+#define static_key_enabled(x)		__static_key_enabled((struct static_key *)(x))
-+
-+#define static_branch_unlikely(x)	unlikely(static_key_false(&(x)->key))
-+#define static_branch_likely(x)		likely(static_key_true(&(x)->key))
-+
-+#define static_branch_inc(x)		static_key_slow_inc(&(x)->key)
-+#define static_branch_dec(x)		static_key_slow_dec(&(x)->key)
-+#define static_branch_enable(x)		static_key_slow_inc(&(x)->key)
-+#define static_branch_disable(x)	static_key_slow_dec(&(x)->key)
-+
- #endif	/* _LINUX_JUMP_LABEL_H */
 diff --git a/include/linux/namei.h b/include/linux/namei.h
 index f10c7f29..2d5c5e6c 100644
 --- a/include/linux/namei.h
@@ -4701,18 +4632,6 @@ index 075cb0c7..6c3161df 100644
  };
  
  #endif
-diff --git a/include/linux/string.h b/include/linux/string.h
-index 0ed878d0..4f5cd879 100644
---- a/include/linux/string.h
-+++ b/include/linux/string.h
-@@ -115,6 +115,7 @@ void *memchr_inv(const void *s, int c, size_t n);
- extern char *kstrdup(const char *s, gfp_t gfp);
- extern char *kstrndup(const char *s, size_t len, gfp_t gfp);
- extern void *kmemdup(const void *src, size_t len, gfp_t gfp);
-+extern char *kmemdup_nul(const char *s, size_t len, gfp_t gfp);
- 
- extern char **argv_split(gfp_t gfp, const char *str, int *argcp);
- extern void argv_free(char **argv);
 diff --git a/include/linux/susfs.h b/include/linux/susfs.h
 new file mode 100644
 index 00000000..0b3b9540
@@ -5338,39 +5257,6 @@ index effd6066..2a491453 100644
  		ret = get_user_pages(tsk, mm, addr, 1,
  				write, 1, &page, &vma);
  		if (ret <= 0) {
-diff --git a/mm/util.c b/mm/util.c
-index 819e0b14..82bf64ac 100644
---- a/mm/util.c
-+++ b/mm/util.c
-@@ -78,6 +78,28 @@ void *kmemdup(const void *src, size_t len, gfp_t gfp)
- }
- EXPORT_SYMBOL(kmemdup);
- 
-+/**
-+ * kmemdup_nul - Create a NUL-terminated string from bytes in range
-+ * @s: The address to copy from
-+ * @len: The number of bytes to copy
-+ * @gfp: the GFP mask to use in the kmalloc() call.
-+ */
-+char *kmemdup_nul(const char *s, size_t len, gfp_t gfp)
-+{
-+	char *buf;
-+
-+	if (!s)
-+		return NULL;
-+
-+	buf = kmalloc_track_caller(len + 1, gfp);
-+	if (buf) {
-+		memcpy(buf, s, len);
-+		buf[len] = '\0';
-+	}
-+	return buf;
-+}
-+EXPORT_SYMBOL(kmemdup_nul);
-+
- /**
-  * memdup_user - duplicate memory region from user space
-  *
 diff --git a/scripts/kallsyms.c b/scripts/kallsyms.c
 index 9a11f9f7..da090191 100644
 --- a/scripts/kallsyms.c

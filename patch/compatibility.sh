@@ -1,7 +1,7 @@
 #!/bin/bash
 # Shell author: naosil <naosil@proton.me>
 # Tested kernel: 3.10
-# 20261127
+# 20261214
 
 patch_files=(
     KernelSU/kernel/Kconfig
@@ -12,7 +12,7 @@ patch_files=(
     KernelSU/kernel/feature/sucompat.h
 )
 
-PATCH_LEVEL="1.1"
+PATCH_LEVEL="1.2"
 echo "Current KernelSU fix version: $PATCH_LEVEL"
 
 for i in "${patch_files[@]}"; do
@@ -40,7 +40,7 @@ for i in "${patch_files[@]}"; do
        sed -i 's/check_ksu_hook,ksu_handle_vfs_fstat,/check_ksu_hook,ksu_handle_newfstat_ret,/' KernelSU/kernel/tools/inline_hook_check.mk
        sed -i 's|$(srctree)/kernel/reboot.c|$(srctree)/kernel/sys.c|g' KernelSU/kernel/tools/inline_hook_check.mk
        
-       if grep -q "ksu_handle_execve_common" "KernelSU/kernel/tools/inline_hook_check.mk" && grep -q "ksu_handle_newfstat_ret" "KernelSU/kernel/tools/inline_hook_check.mk"; then
+       if grep -q "ksu_handle_execve_common" "KernelSU/kernel/tools/inline_hook_check.mk" && grep -q "ksu_handle_newfstat_ret" "KernelSU/kernel/tools/inline_hook_check.mk" && grep -q "kernel/sys.c" "KernelSU/kernel/tools/inline_hook_check.mk"; then
            echo "[+] KernelSU/kernel/tools/inline_hook_check.mk Patched!"
            echo "[+] Count: $(grep -cE "ksu_handle_(execve_common|newfstat_ret|sys_reboot)" "KernelSU/kernel/tools/inline_hook_check.mk")"
        else

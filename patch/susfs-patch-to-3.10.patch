@@ -1,19 +1,14 @@
 diff --git a/fs/Makefile b/fs/Makefile
-index 7b8fb13..829dc98 100644
+index 7b8fb13..d02e508 100644
 --- a/fs/Makefile
 +++ b/fs/Makefile
-@@ -131,3 +131,11 @@ obj-$(CONFIG_EFIVAR_FS)		+= efivarfs/
+@@ -131,3 +131,6 @@ obj-$(CONFIG_EFIVAR_FS)		+= efivarfs/
  
  # Patched by YAFFS
  obj-$(CONFIG_YAFFS_FS)		+= yaffs2/
 +
 +# SUSFS
 +obj-$(CONFIG_KSU_SUSFS)		+= susfs.o
-+# susfs: kernel_read() changed signature in v4.14; some 4.9 backport the new one.
-+# Detect by signature, not by version.
-+ifeq ($(shell grep -q "ssize_t kernel_read" $(srctree)/fs/read_write.c $(srctree)/fs/exec.c 2>/dev/null; echo $$?),0)
-+CFLAGS_susfs.o += -DSUSFS_KERNEL_READ_NEW
-+endif
 diff --git a/fs/compat.c b/fs/compat.c
 index 0095a69..15ed088 100644
 --- a/fs/compat.c
@@ -2004,10 +1999,10 @@ index bc02e72..7c79aed 100644
  		return -ENOMEM;
 diff --git a/fs/susfs.c b/fs/susfs.c
 new file mode 100644
-index 0000000..d35319e
+index 0000000..e1b0c49
 --- /dev/null
 +++ b/fs/susfs.c
-@@ -0,0 +1,2714 @@
+@@ -0,0 +1,2705 @@
 +#include <linux/version.h>
 +#include <linux/cred.h>
 +#include <linux/fs.h>
@@ -2058,17 +2053,10 @@ index 0000000..d35319e
 +#define susfs_static_key_enabled(x) static_key_enabled(x)
 +#endif
 +
-+#ifdef SUSFS_KERNEL_READ_NEW
-+static inline int susfs_kernel_read(struct file *fp, void *buf, size_t size, loff_t *pos)
-+{
-+	return kernel_read(fp, buf, size, pos);
-+}
-+#else
 +static inline int susfs_kernel_read(struct file *fp, void *buf, size_t size, loff_t *pos)
 +{
 +	return kernel_read(fp, *pos, buf, size);
 +}
-+#endif
 +
 +extern bool susfs_is_current_ksu_domain(void);
 +extern void setup_selinux(const char *domain, struct cred *cred);
@@ -4434,8 +4422,6 @@ index 0000000..d35319e
 +
 +
 +#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-+/* 3.10: sdcard monitor and extra works only serve sus_path and depend on
-+ * KernelSU internals (setup_selinux, ksu_cred) absent in this KSU fork. */
 +/* kthread for checking if /sdcard/Android is accessible via fsnoitfy */
 +/* code is straightly borrowed from KernelSU's pkg_observer.c */
 +#define SDCARD_ANDROID_PATH "/data/media/0/Android"

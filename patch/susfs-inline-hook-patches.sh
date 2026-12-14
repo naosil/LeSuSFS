@@ -2,7 +2,7 @@
 # Patches author: simonpunk @ GitLab
 #                 backslashxx @ GitHub
 # Shell author: JackA1ltman <cs2dtzq@163.com>
-# Adapted for Linux 3.10.108 (OPPO F1f / kernel_oppo_msm8939)
+# Adapted for Linux 3.10.108
 # Scope: execve, faccessat, sys_read, stat, input, sys_reboot, setresuid ONLY
 
 patch_files=(
@@ -14,7 +14,7 @@ patch_files=(
     kernel/sys.c
 )
 
-PATCH_LEVEL="2.3.00-3.10"
+PATCH_LEVEL="1.0"
 echo "Current susfs patch version: $PATCH_LEVEL"
 
 for i in "${patch_files[@]}"; do
@@ -77,12 +77,12 @@ for i in "${patch_files[@]}"; do
     fs/stat.c)
         sed -i 's/^#if !defined(__ARCH_WANT_STAT64) || defined(__ARCH_WANT_SYS_NEWFSTATAT)/#ifdef CONFIG_KSU_SUSFS\n__attribute__((hot))\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user,\n\t\t\t\tint *flags);\n\nextern void ksu_handle_newfstat_ret(unsigned int *fd, struct stat __user **statbuf_ptr);\n#if defined(__ARCH_WANT_STAT64) || defined(__ARCH_WANT_COMPAT_STAT64)\nextern void ksu_handle_fstat64_ret(unsigned long *fd, struct stat64 __user **statbuf_ptr);\n#endif\n#endif\n\n&/' fs/stat.c
         sed -i 's/^\([[:space:]]*\)error = vfs_fstatat(dfd, filename, &stat, flag);/#ifdef CONFIG_KSU_SUSFS\n\1ksu_handle_stat(\&dfd, \&filename, \&flag);\n#endif\n&/' fs/stat.c
-        sed -i 's/^\([[:space:]]*\)error = cp_new_stat(&stat, statbuf);/&\n\n#ifdef CONFIG_KSU_SUSFS\n\1ksu_handle_newfstat_ret(\&fd, \&statbuf);\n#endif/' fs/stat.c
+        sed -i '/^SYSCALL_DEFINE2(newfstat,/,/^}/s/^\([[:space:]]*\)error = cp_new_stat(&stat, statbuf);/&\n\n#ifdef CONFIG_KSU_SUSFS\n\1ksu_handle_newfstat_ret(\&fd, \&statbuf);\n#endif/' fs/stat.c
         sed -i '/^SYSCALL_DEFINE2(fstat64,/,/^}/s/^\([[:space:]]*\)error = cp_new_stat64(&stat, statbuf);/&\n\n#ifdef CONFIG_KSU_SUSFS\n\1ksu_handle_fstat64_ret(\&fd, \&statbuf);\n#endif/' fs/stat.c
 
-        if grep -q "ksu_handle_stat" "fs/stat.c" && grep -q "ksu_handle_newfstat_ret" "fs/stat.c"; then
+        if grep -q "ksu_handle_stat" "fs/stat.c" && grep -q "ksu_handle_newfstat_ret" "fs/stat.c" && grep -q "ksu_handle_fstat64_ret" "fs/stat.c"; then
             echo "[+] fs/stat.c Patched!"
-            echo "[+] Count: $(grep -c "ksu_handle_stat" "fs/stat.c")"
+            echo "[+] Count: $(grep -cE "ksu_handle_(stat|newfstat_ret|fstat64_ret)" "fs/stat.c")"
         else
             echo "[-] fs/stat.c patch failed."
         fi
